@@ -1,5 +1,7 @@
 import { useAppStore } from '@/stores/app';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useMediaQuery } from './use-mobile';
+import { useTranslation } from 'react-i18next';
 
 /** 可选择的主题模式。 */
 export const Theme = {
@@ -13,11 +15,11 @@ export type Theme = (typeof Theme)[keyof typeof Theme];
 export const DEFAULT_THEME = Theme.SYSTEM;
 
 /** 主题选择器展示的选项。 */
-export const OPTIONS: Array<{ value: Theme; label: string }> = [
-  { value: Theme.LIGHT, label: '浅色' },
-  { value: Theme.DARK, label: '深色' },
-  { value: Theme.SYSTEM, label: '跟随系统' },
-];
+const THEME_LABEL_KEYS = {
+  [Theme.LIGHT]: 'theme.light',
+  [Theme.DARK]: 'theme.dark',
+  [Theme.SYSTEM]: 'theme.system',
+} as const;
 
 /** 系统深色模式变化的媒体查询。 */
 export const SYSTEM_DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
@@ -50,11 +52,26 @@ export const saveTheme = (themeMode: Theme, appliedTheme = getTheme(themeMode)) 
   root.style.colorScheme = appliedTheme;
 };
 
+// 页面快照是全局资源，多个 Hook 实例共享同一个动画，避免互相覆盖清理状态。
+let activeTransition: ViewTransition | null = null;
+function clearTransition() {
+  const previous = activeTransition;
+  activeTransition = null;
+  previous?.skipTransition();
+  const root = document.documentElement;
+  root.style.removeProperty('--reveal-x');
+  root.style.removeProperty('--reveal-y');
+  delete root.dataset.themeTransition;
+}
+
 export function useTheme() {
+  const { t } = useTranslation('common');
   // 共享 store 让多个 hook 调用点保持同步；持久化中无效值回退到系统模式。
   const storedTheme = useAppStore(state => state.theme);
   const themeState = isTheme(storedTheme) ? storedTheme : DEFAULT_THEME;
-  const activeTransitionRef = useRef<ViewTransition | null>(null);
+  const systemDark = useMediaQuery(SYSTEM_DARK_MEDIA_QUERY);
+  // 系统偏好本身必须是响应式状态，不能只修改 DOM 而不更新组件。
+  const resolvedTheme = themeState === Theme.SYSTEM ? (systemDark ? Theme.DARK : Theme.LIGHT) : themeState;
 
   /** 更新主题；实际外观发生变化时，从触发点播放圆形快照过渡。 */
   const changeTheme = useCallback((nextTheme: Theme, origin?: { x: number; y: number }) => {
@@ -73,14 +90,13 @@ export function useTheme() {
       typeof document.startViewTransition === 'function';
 
     if (!canAnimate) {
-      activeTransitionRef.current?.skipTransition();
-      activeTransitionRef.current = null;
+      if (typeof document !== 'undefined') clearTransition();
       commit();
       return;
     }
 
     const root = document.documentElement;
-    activeTransitionRef.current?.skipTransition();
+    clearTransition();
     if (origin) {
       root.style.setProperty('--reveal-x', `${origin.x}px`);
       root.style.setProperty('--reveal-y', `${origin.y}px`);
@@ -88,11 +104,11 @@ export function useTheme() {
     root.dataset.themeTransition = 'circle';
 
     const transition = document.startViewTransition(commit);
-    activeTransitionRef.current = transition;
+    activeTransition = transition;
 
     const cleanup = () => {
-      if (activeTransitionRef.current !== transition) return;
-      activeTransitionRef.current = null;
+      if (activeTransition !== transition) return;
+      activeTransition = null;
       root.style.removeProperty('--reveal-x');
       root.style.removeProperty('--reveal-y');
       delete root.dataset.themeTransition;
@@ -105,29 +121,26 @@ export function useTheme() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // 等待持久化数据恢复后再应用，避免初始默认值覆盖用户选择。
-    if (!useAppStore.persist.hasHydrated()) {
-      useAppStore.persist.onFinishHydration(() => saveTheme(getTheme()));
-    }
-
-    // 仅在跟随系统模式下响应系统明暗偏好变化。
-    const mediaQuery = window.matchMedia(SYSTEM_DARK_MEDIA_QUERY);
-    const handleChange = (event: MediaQueryListEvent) => {
-      if (themeState === Theme.SYSTEM) saveTheme(themeState, event.matches ? Theme.DARK : Theme.LIGHT);
+    const apply = (applied: Theme = resolvedTheme) => {
+      // 应用 DOM 不写回 store，避免恢复数据前覆盖选择和重复持久化。
+      const root = document.documentElement;
+      root.classList.toggle('dark', applied === Theme.DARK);
+      root.dataset.theme = applied;
+      root.style.colorScheme = applied;
     };
-
-    // 同步当前主题到根节点，并订阅系统主题变化。
-    saveTheme(themeState);
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [themeState]);
+    if (!useAppStore.persist.hasHydrated()) {
+      return useAppStore.persist.onFinishHydration(() => apply(getTheme(getTheme())));
+    }
+    apply();
+  }, [resolvedTheme]);
 
   return {
     theme: themeState,
-    isDark: getTheme(themeState) === Theme.DARK,
-    isLight: getTheme(themeState) === Theme.LIGHT,
+    resolvedTheme,
+    isDark: resolvedTheme === Theme.DARK,
+    isLight: resolvedTheme === Theme.LIGHT,
     isSystem: themeState === Theme.SYSTEM,
-    options: OPTIONS,
+    options: (Object.keys(THEME_LABEL_KEYS) as Theme[]).map(value => ({ value, label: t(THEME_LABEL_KEYS[value]) })),
     changeTheme,
     resetTheme,
   };

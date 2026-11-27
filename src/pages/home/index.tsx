@@ -1,5 +1,5 @@
 import { LANGUAGE_OPTIONS, useLanguage } from '@/hooks/useLanguage';
-import { OPTIONS, useTheme } from '@/hooks/useTheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 
 export default function Home() {
@@ -7,7 +7,8 @@ export default function Home() {
   const { t } = useTranslation(['common', 'home', 'validation']);
 
   const {
-    theme: themeMode,
+    options,
+    theme,
     isDark,
     changeTheme,
     resetTheme,
@@ -99,12 +100,12 @@ export default function Home() {
                   {t('common:theme.label')}
                 </h2>
                 <span className='text-xs text-muted-foreground'>
-                  {themeMode}
+                  {theme}
                 </span>
               </div>
               <div className='flex flex-wrap gap-2'>
-                {OPTIONS.map(option => {
-                  const active = themeMode === option.value;
+                {options.map(option => {
+                  const active = theme === option.value;
                   return (
                     <button
                       key={option.value}
