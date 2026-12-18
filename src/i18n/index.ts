@@ -1,13 +1,12 @@
-import i18n, { dir } from 'i18next';
+import i18n, { dir, changeLanguage } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import { appStorage } from '@/lib/app-storage';
+import { appStoreApi } from '@/stores/app';
+export { getBrowserLocale } from '@/stores/app';
 import {
   DEFAULT_LANGUAGE,
-  matchSupportedLanguage,
   normalizeLanguage,
   SUPPORTED_LANGUAGES,
-  type Language,
 } from './constants';
 import { resources } from './resources';
 
@@ -27,25 +26,8 @@ function setDocumentLanguage(
 // namespace 直接从默认语言资源派生，新增业务语言包时无需手动维护初始化配置。
 const namespaces = Object.keys(resources[DEFAULT_LANGUAGE]);
 
-/**
- * 优先级：已持久化的用户选择 > 浏览器语言列表 > 默认语言。
- * 每个浏览器候选项都先经过白名单匹配，避免把 fr-FR 等未支持值伪装成 Language。
- */
-export function getBrowserLocale(): Language {
-  if (typeof navigator === 'undefined') return DEFAULT_LANGUAGE;
-
-  const browserLanguages = navigator.languages?.length
-    ? navigator.languages
-    : [navigator.language];
-  for (const browserLanguage of browserLanguages) {
-    const supportedLanguage = matchSupportedLanguage(browserLanguage);
-    if (supportedLanguage) return supportedLanguage;
-  }
-
-  return DEFAULT_LANGUAGE;
-}
-
-const initialLanguage = appStorage.get('language') ?? getBrowserLocale();
+// Zustand 同步恢复偏好后再初始化语言，避免首屏先渲染默认语言。
+const initialLanguage = appStoreApi.getState().language;
 
 export const i18nReady = i18n
   .on('languageChanged', setDocumentLanguage)
@@ -86,11 +68,22 @@ export const i18nReady = i18n
     return i18n;
   });
 
-// Vite HMR 销毁旧模块时移除监听，避免开发环境重复注册 languageChanged 回调。
+// 非 React 调用、重置和跨标签页同步也走同一条语言更新路径。
+let languageChange: Promise<unknown> = i18nReady;
+export function waitForLanguageChange() {
+  return languageChange;
+}
+
+const unsubscribe = appStoreApi.subscribe((state, previous) => {
+  if (state.language === previous.language) return;
+  languageChange = changeLanguage(state.language);
+  void languageChange.catch(error => console.error('[i18n] 切换失败', error));
+});
 if (import.meta.hot) {
-  import.meta.hot.dispose(() =>
-    i18n.off('languageChanged', setDocumentLanguage),
-  );
+  import.meta.hot.dispose(() => {
+    unsubscribe();
+    i18n.off('languageChanged', setDocumentLanguage);
+  });
 }
 
 export default i18n;

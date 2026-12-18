@@ -1,72 +1,185 @@
-import { combine, devtools, persist } from 'zustand/middleware';
 import { create } from 'zustand';
+import {
+  combine,
+  devtools,
+  persist,
+  createJSONStorage,
+} from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import {
   DEFAULT_LANGUAGE,
-  type Language,
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
   isSupportedLanguage,
+  matchSupportedLanguage,
+  type Language,
 } from '@/i18n/constants';
-import { DEFAULT_THEME_MODE, type ThemeMode } from '@/hooks/useTheme';
+import { appStorage } from '@/lib/app-storage';
 
-// 应用级状态只保存跨页面使用的用户偏好。
-const appState: { language: Language; themeMode: ThemeMode } = {
-  language: DEFAULT_LANGUAGE,
-  themeMode: DEFAULT_THEME_MODE,
-};
+// 首屏脚本也读取此键，修改时同步更新 index.html。
+export const APP_STORAGE_KEY = 'app-store';
+export const THEME_STORAGE_KEY = 'app-theme'; // 兼容旧版的独立主题偏好。
+export const ThemeMode = {
+  LIGHT: 'light',
+  DARK: 'dark',
+  SYSTEM: 'system',
+} as const;
+export type ThemeMode = (typeof ThemeMode)[keyof typeof ThemeMode];
+export const DEFAULT_THEME_MODE = ThemeMode.SYSTEM;
+export const THEME_OPTIONS = [
+  { value: ThemeMode.LIGHT, label: '浅色' },
+  { value: ThemeMode.DARK, label: '深色' },
+  { value: ThemeMode.SYSTEM, label: '跟随系统' },
+];
+export const LANGUAGE_OPTIONS = SUPPORTED_LANGUAGES.map(value => ({
+  value,
+  label: LANGUAGE_LABELS[value],
+}));
 
-const appActions = (
-  set: (updater: (state: typeof appState) => void) => void,
-) => ({
-  // 语言值先经过白名单校验，避免无效语言进入全局状态。
-  setLanguage: (language: Language) => {
-    if (!isSupportedLanguage(language)) return;
-    set(state => {
-      state.language = language;
-    });
-  },
-  // immer 允许直接修改 state，更新时仍会生成不可变的新状态。
-  setThemeMode: (themeMode: ThemeMode) => {
-    set(state => {
-      state.themeMode = themeMode;
-    });
-  },
-  // 恢复应用偏好的默认值。
-  reset: () => {
-    set(state => {
-      state.language = DEFAULT_LANGUAGE;
-      state.themeMode = DEFAULT_THEME_MODE;
-    });
-  },
-});
+function isThemeMode(value: unknown): value is ThemeMode {
+  return THEME_OPTIONS.some(option => option.value === value);
+}
 
-// combine 将状态和操作合并为一个完整的 store 类型。
-export type AppStore = typeof appState & ReturnType<typeof appActions>;
+export function getBrowserLocale(): Language {
+  if (typeof navigator === 'undefined') return DEFAULT_LANGUAGE;
+  const languages = navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language];
+  for (const candidate of languages) {
+    const language = matchSupportedLanguage(candidate);
+    if (language) return language;
+  }
+  return DEFAULT_LANGUAGE;
+}
 
-// combine 负责组合状态和操作，后续中间件按从内到外的顺序叠加。
-const appStore = combine(appState, appActions);
+interface Preferences {
+  themeMode: ThemeMode;
+  language: Language;
+  // 仅切换主题时，不能把浏览器自动识别的语言固定成手动偏好。
+  followBrowser: boolean;
+}
 
-/**
- * 应用级 Zustand store。
- *
- * 中间件组合顺序如下。
- * - immer 让操作可以直接修改 draft 状态。
- * - persist 将 partialize 选出的字段保存到 localStorage。
- * - devtools 将状态变化同步到 Redux DevTools，便于调试。
- */
+function defaults(): Preferences {
+  return {
+    themeMode: DEFAULT_THEME_MODE,
+    language: getBrowserLocale(),
+    followBrowser: true,
+  };
+}
+
+// 没有新记录时兼容旧版；仅在下一次主动修改时写入统一的 app-store。
+function initialPreferences(): Preferences {
+  const prefs = defaults();
+  if (typeof window === 'undefined') return prefs;
+  try {
+    const mode = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (isThemeMode(mode)) prefs.themeMode = mode;
+  } catch {
+    /* 存储受限时保持跟随系统。 */
+  }
+  const language = appStorage.get('language');
+  if (language) {
+    prefs.language = language;
+    prefs.followBrowser = false;
+  }
+  return prefs;
+}
+
+const appStore = combine(
+  defaults(),
+  (set: (update: (state: Preferences) => void) => void) => ({
+    setLanguage(language: Language) {
+      if (!isSupportedLanguage(language)) return;
+      set(state => {
+        state.language = language;
+        state.followBrowser = false;
+      });
+    },
+    resetLanguage() {
+      set(state => {
+        state.language = getBrowserLocale();
+        state.followBrowser = true;
+      });
+    },
+    setThemeMode(mode: ThemeMode) {
+      if (!isThemeMode(mode)) return;
+      try {
+        set(state => {
+          state.themeMode = mode;
+        });
+      } catch (error) {
+        // persist 在更新内存后写入存储，空间不足时本次主题仍然生效。
+        if (!(error instanceof DOMException)) throw error;
+      }
+    },
+    reset() {
+      set(state => {
+        Object.assign(state, defaults());
+      });
+    },
+  }),
+);
+
+export type AppStore = ReturnType<typeof appStore>;
+
 export const useAppStore = create<AppStore>()(
   devtools(
     persist(immer(appStore), {
-      // 该名称同时作为 localStorage 的 key 和 DevTools 中的 store 名称。
-      name: 'app-store',
-      // 只持久化用户偏好，避免把操作函数写入存储。
-      partialize: state => ({
-        language: state.language,
-        themeMode: state.themeMode,
+      name: APP_STORAGE_KEY,
+      // 隐私模式或损坏的 JSON 不应阻止初始化。写入失败由调用方处理。
+      storage: createJSONStorage<Preferences>(() => ({
+        getItem(key) {
+          try {
+            const raw = window.localStorage.getItem(key);
+            if (raw) JSON.parse(raw);
+            return raw;
+          } catch {
+            return null;
+          }
+        },
+        setItem(key, value) {
+          window.localStorage.setItem(key, value);
+        },
+        removeItem(key) {
+          window.localStorage.removeItem(key);
+        },
+      })),
+      partialize: ({ themeMode, language, followBrowser }) => ({
+        themeMode,
+        language,
+        followBrowser,
       }),
+      // 逐项校验，避免损坏或旧版本的缓存覆盖 action。
+      merge: (stored, current) => {
+        const saved = stored as Partial<Preferences> | undefined;
+        if (!saved) return { ...current, ...initialPreferences() };
+        const followBrowser =
+          saved.followBrowser === true || !isSupportedLanguage(saved.language);
+        return {
+          ...current,
+          themeMode: isThemeMode(saved.themeMode)
+            ? saved.themeMode
+            : DEFAULT_THEME_MODE,
+          followBrowser,
+          language:
+            !followBrowser && isSupportedLanguage(saved.language)
+              ? saved.language
+              : getBrowserLocale(),
+        };
+      },
     }),
-    { name: 'AppStore' },
+    { name: 'AppStore', enabled: import.meta.env.DEV },
   ),
 );
 
-// 非 React 场景可通过该 API 读取或更新 store。
 export const appStoreApi = useAppStore;
+
+// 重新读取跨标签页更新，不经 set 写回，避免循环触发 storage 事件。
+export function syncPreferences(event: StorageEvent) {
+  if (
+    event.key === APP_STORAGE_KEY ||
+    event.key === THEME_STORAGE_KEY ||
+    event.key === null
+  )
+    void appStoreApi.persist?.rehydrate();
+}

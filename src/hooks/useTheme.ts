@@ -9,68 +9,15 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
-export const ThemeMode = {
-  LIGHT: 'light',
-  DARK: 'dark',
-  SYSTEM: 'system',
-} as const;
-
-export type ThemeMode = (typeof ThemeMode)[keyof typeof ThemeMode];
-
+import { ThemeMode, THEME_OPTIONS, useAppStore } from '@/stores/app';
+export {
+  ThemeMode,
+  THEME_OPTIONS,
+  DEFAULT_THEME_MODE,
+  THEME_STORAGE_KEY,
+} from '@/stores/app';
+export type ThemeOption = (typeof THEME_OPTIONS)[number];
 export type ResolvedTheme = typeof ThemeMode.LIGHT | typeof ThemeMode.DARK;
-
-export const DEFAULT_THEME_MODE = ThemeMode.SYSTEM;
-
-export const THEME_STORAGE_KEY = 'app-theme';
-
-export interface ThemeOption {
-  value: ThemeMode;
-  label: string;
-}
-
-export const THEME_OPTIONS: ThemeOption[] = [
-  {
-    value: ThemeMode.LIGHT,
-    label: '浅色',
-  },
-  {
-    value: ThemeMode.DARK,
-    label: '深色',
-  },
-  {
-    value: ThemeMode.SYSTEM,
-    label: '跟随系统',
-  },
-];
-
-function isThemeMode(value: unknown): value is ThemeMode {
-  return (
-    value === ThemeMode.LIGHT ||
-    value === ThemeMode.DARK ||
-    value === ThemeMode.SYSTEM
-  );
-}
-
-export function getStoredThemeMode(): ThemeMode {
-  if (typeof window === 'undefined') return DEFAULT_THEME_MODE;
-
-  try {
-    const value = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeMode(value) ? value : DEFAULT_THEME_MODE;
-  } catch {
-    return DEFAULT_THEME_MODE;
-  }
-}
-
-export function saveThemeMode(themeMode: ThemeMode): void {
-  if (typeof window === 'undefined') return;
-
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
-  } catch {
-    // 隐私模式、存储空间不足等情况下忽略缓存失败。
-  }
-}
 
 export const SYSTEM_DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
 
@@ -165,9 +112,9 @@ export function useTheme(): UseThemeResult {
 export function useThemeController(): UseThemeResult {
   const activeThemeTransitionRef = useRef<ViewTransition | null>(null);
 
-  const [themeMode, setThemeModeState] = useState<ThemeMode>(() =>
-    getStoredThemeMode(),
-  );
+  // 偏好由 Store 维护；实际系统配色与视图切换动画仅在浏览器中处理。
+  const themeMode = useAppStore(state => state.themeMode);
+  const saveThemeMode = useAppStore(state => state.setThemeMode);
 
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
     getSystemTheme(),
@@ -182,10 +129,9 @@ export function useThemeController(): UseThemeResult {
   const commitThemeMode = useCallback(
     (nextThemeMode: ThemeMode, nextResolvedTheme: ResolvedTheme) => {
       applyTheme(nextResolvedTheme);
-      setThemeModeState(nextThemeMode);
       saveThemeMode(nextThemeMode);
     },
-    [],
+    [saveThemeMode],
   );
 
   const setThemeMode = useCallback(
@@ -257,16 +203,9 @@ export function useThemeController(): UseThemeResult {
       setSystemTheme(event.matches ? ThemeMode.DARK : ThemeMode.LIGHT);
     };
 
-    // 其他标签页更新或清空偏好时同步状态，不写回以避免循环。
-    const syncTheme = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY || event.key === null)
-        setThemeModeState(getStoredThemeMode());
-    };
-    window.addEventListener('storage', syncTheme);
     mediaQuery.addEventListener('change', handleChange);
 
     return () => {
-      window.removeEventListener('storage', syncTheme);
       mediaQuery.removeEventListener('change', handleChange);
     };
   }, []);

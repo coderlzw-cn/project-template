@@ -10,6 +10,8 @@
         let mode;
         try {
           mode = localStorage.getItem('app-theme');
+          const stored = localStorage.getItem('app-store');
+          if (stored) mode = JSON.parse(stored)?.state?.themeMode;
         } catch {
           // 存储受限时仍可跟随系统。
         }

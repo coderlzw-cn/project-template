@@ -1,93 +1,46 @@
-import {
-  DEFAULT_LANGUAGE,
-  LANGUAGE_LABELS,
-  Language,
-  SUPPORTED_LANGUAGES,
-  isSupportedLanguage,
-  normalizeLanguage,
-} from '@/i18n/constants';
-import { appStorage } from '@/lib/app-storage';
+import { type Language, isSupportedLanguage } from '@/i18n/constants';
+import { useAppStore } from '@/stores/app';
+import { waitForLanguageChange } from '@/i18n';
 import { toError } from '@/utils/error';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback, useState } from 'react';
 
+export { LANGUAGE_OPTIONS } from '@/stores/app';
 export interface LanguageOption {
   value: Language;
   label: string;
 }
 
-export const LANGUAGE_OPTIONS: LanguageOption[] = SUPPORTED_LANGUAGES.map(
-  value => ({
-    value,
-    label: LANGUAGE_LABELS[value],
-  }),
-);
-
+// 语言资源已同步加载。保留原 Hook 的 Promise 返回值和错误提示接口。
 export function useLanguage() {
-  const { i18n } = useTranslation();
+  const language = useAppStore(state => state.language);
+  const select = useAppStore(state => state.setLanguage);
+  const reset = useAppStore(state => state.resetLanguage);
   const [isChanging, setIsChanging] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const isChangingRef = useRef(false);
-  const isMountedRef = useRef(true);
-
-  useEffect(() => {
-    // React StrictMode 会在开发环境额外执行一次 effect 清理与重建。
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  const applyLanguage = useCallback(
-    async (nextLanguage: Language, persist: boolean): Promise<boolean> => {
-      if (!isSupportedLanguage(nextLanguage) || isChangingRef.current)
-        return false;
-
-      isChangingRef.current = true;
-      setIsChanging(true);
+  const apply = useCallback(
+    async (next?: Language) => {
       setError(null);
-
+      setIsChanging(true);
       try {
-        const currentLanguage = normalizeLanguage(
-          i18n.resolvedLanguage ?? i18n.language,
-        );
-        if (currentLanguage !== nextLanguage)
-          await i18n.changeLanguage(nextLanguage);
-
-        if (persist) {
-          const result = appStorage.set('language', nextLanguage);
-          if (!result.ok || !result.persisted)
-            throw new Error('语言已切换，但偏好设置无法持久保存');
-        } else {
-          appStorage.remove('language');
-        }
-
+        if (next === undefined) reset();
+        else if (isSupportedLanguage(next)) select(next);
+        else return false;
+        await waitForLanguageChange();
         return true;
-      } catch (changeError) {
-        if (isMountedRef.current) setError(toError(changeError));
+      } catch (reason) {
+        setError(toError(reason));
         return false;
       } finally {
-        isChangingRef.current = false;
-        if (isMountedRef.current) setIsChanging(false);
+        setIsChanging(false);
       }
     },
-    [i18n],
+    [select, reset],
   );
-
-  const setLanguage = useCallback(
-    (language: Language) => applyLanguage(language, true),
-    [applyLanguage],
-  );
-
-  const resetLanguage = useCallback(
-    () => applyLanguage(DEFAULT_LANGUAGE, false),
-    [applyLanguage],
-  );
-
+  const setLanguage = useCallback((value: Language) => apply(value), [apply]);
+  const resetLanguage = useCallback(() => apply(), [apply]);
   const clearError = useCallback(() => setError(null), []);
-
   return {
-    language: normalizeLanguage(i18n.resolvedLanguage ?? i18n.language),
+    language,
     setLanguage,
     resetLanguage,
     isChanging,

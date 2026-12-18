@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 // 按文件分别压缩，统计入口、路由、首页及其静态依赖，公共 chunk 只算一次。
-const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'));
+const manifest = JSON.parse(readFileSync('.cache/build/manifest.json', 'utf8'));
 const files = new Set();
 function collect(key) {
   const chunk = manifest[key];

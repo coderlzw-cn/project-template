@@ -5,7 +5,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')" \
     && pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build && pnpm size
+RUN pnpm build:size
 
 # 运行时只保留静态资源。此示例部署在域名根目录。
 FROM nginx:alpine

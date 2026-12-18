@@ -1,0 +1,66 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  // 单包项目直接引用当前包的任务。入口脚本和实际任务分开，避免循环调用。
+  "ui": "stream",
+  "tasks": {
+    // 开发服务器和监听任务不会自行退出，也没有可复用的构建产物。
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["VITE_*", "BUILD_*", "BROWSER", "CI"],
+    },
+    "dev:inspect": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["VITE_*", "BUILD_*", "BROWSER", "CI"],
+    },
+    "typecheck:watch": { "cache": false, "persistent": true },
+    "test": { "cache": false, "persistent": true },
+    "preview": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["VITE_*", "BUILD_*", "BROWSER", "CI"],
+    },
+
+    // 无文件输出的任务只缓存成功结果和日志。默认输入包含仓库中受版本控制的文件。
+    "fmt:check": {},
+    "lint": {},
+    "typecheck": {},
+    "deps:check": {},
+    "test:run": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*.local"],
+      "env": ["VITE_*", "BUILD_*", "NODE_ENV", "TZ"],
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*.local"],
+      "env": ["VITE_*", "BUILD_*", "NODE_ENV", "TZ"],
+      "outputs": ["coverage/**"],
+    },
+
+    // Turbo 恢复缓存时会覆盖同名文件，先清理上次构建的旧哈希文件和压缩副本。
+    // 类型检查失败时保留上一次可用的 dist。
+    "build:clean": { "dependsOn": ["typecheck"], "cache": false },
+
+    // 同一份构建供发布和体积检查使用。环境变量及未提交的本机覆盖文件参与缓存键。
+    "build:app": {
+      "dependsOn": ["build:clean"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*.local"],
+      "env": ["VITE_*", "BUILD_*", "NODE_ENV"],
+      "outputs": ["dist/**", ".cache/build/manifest.json"],
+    },
+    "size": { "dependsOn": ["build:app"] },
+
+    // 端到端测试依赖当前机器的浏览器和端口，每次都实际执行。
+    "test:e2e": {
+      "dependsOn": ["build:app"],
+      "cache": false,
+      "passThroughEnv": [
+        "PW_CHANNEL",
+        "PLAYWRIGHT_*",
+        "CI",
+        "VITE_*",
+        "BUILD_*",
+      ],
+    },
+  },
+}

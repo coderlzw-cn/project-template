@@ -20,7 +20,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
   const plugins: PluginOption[] = [react(), tailwindcss()];
   const lifecycle = process.env.npm_lifecycle_event;
   const needsBuildManifest =
-    lifecycle === 'build:size' || lifecycle === 'build:analyze';
+    lifecycle === 'build:app' || lifecycle === 'build:analyze';
 
   if (command === 'build') {
     // 只在打包时加载编译器、图片优化和压缩插件，减少开发启动和热更新开销。
@@ -86,7 +86,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
         : undefined,
     },
     build: {
-      // 生产发布不输出清单，体积检查和分析构建单独开启。
+      // 构建结束后将清单移到 .cache/build，体积检查与发布复用同一份产物。
       manifest: needsBuildManifest,
       sourcemap,
       // 常规构建跳过压缩体积统计，按路由保留独立 CSS。

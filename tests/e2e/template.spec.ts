@@ -80,3 +80,51 @@ test('首页渐变可用，字体来自当前站点', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   expect(external).toEqual([]);
 });
+
+test('主题和语言共享一份偏好，跨页同步并在刷新后保留', async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('./');
+  const other = await context.newPage();
+  await other.goto('buttons');
+  await expect(other).toHaveTitle(/^Buttons/);
+  await page.getByRole('button', { name: 'Dark', exact: true }).last().click();
+  await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('app-store')!).state.followBrowser,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: '简体中文' }).click();
+  await expect(other.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  await other.reload();
+  await expect(other).toHaveTitle(/^按钮/);
+  await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await other.close();
+});
+
+test('旧版语言和主题在首次修改后写入 app-store', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('app-theme', 'dark');
+    localStorage.setItem(
+      'demo::language',
+      JSON.stringify({
+        marker: 'typed-storage',
+        version: 1,
+        createdAt: Date.now(),
+        expiresAt: null,
+        value: 'zh-CN',
+      }),
+    );
+  });
+  await page.goto('colors');
+  await expect(page).toHaveTitle(/^配色/);
+  await page.getByRole('button', { name: '浅色' }).click();
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('app-store')!).state,
+    ),
+  ).toMatchObject({ language: 'zh-CN', themeMode: 'light' });
+});

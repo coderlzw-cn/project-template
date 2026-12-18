@@ -45,6 +45,31 @@ pnpm dev
 
 `dev:inspect` 和 `build:analyze` 通过脚本名选择额外插件。直接执行 `vite` 或 `vite build` 时保持普通模式。
 
+## Turborepo 任务与缓存
+
+项目采用 [Turborepo 单包模式](https://turborepo.dev/docs/guides/single-package-workspaces)，无需全局安装。任务定义见 [turbo.jsonc](turbo.jsonc)，入口命令和内部任务分开命名，避免重复调用自身。
+
+| 命令                           | 执行方式                                           |
+| ------------------------------ | -------------------------------------------------- |
+| `pnpm turbo:dev`               | 同时运行开发服务和 TypeScript 监听，按 Ctrl+C 结束 |
+| `pnpm check`                   | 并行检查格式、Lint、类型和单元测试                 |
+| `pnpm build`                   | 类型检查通过后清理旧 dist，再构建或恢复缓存        |
+| `pnpm build:size`              | 在构建后检查体积，复用构建和清单                   |
+| `pnpm run ci`                  | 并行执行质量检查、覆盖率和带体积检查的构建         |
+| `pnpm exec turbo run test:e2e` | 先准备构建产物，再实际运行浏览器测试               |
+
+直接运行 `pnpm dev` 可继续向 Vite 传参。直接运行 `pnpm test:e2e` 使用已有产物。分析报告由 `pnpm build:analyze` 单独生成，不与其他构建同时执行。
+
+默认使用本地 `.turbo/` 缓存。构建哈希包含项目文件、`.env*.local`、`VITE_*`、`BUILD_*` 和 `NODE_ENV`。新增影响产物的环境变量时，在任务的 `env` 中同步声明。为防止切换部署路径或压缩算法时混入旧文件，`build:clean` 每次执行，不计入缓存命中。
+
+```sh
+# 查看任务依赖和缓存计划，不实际运行
+pnpm exec turbo run size --dry
+
+# 忽略已有缓存并重新执行构建
+pnpm exec turbo run build:app --force
+```
+
 ## 环境变量与代理
 
 [config/env.ts](config/env.ts) 在启动和构建时校验配置。公共值放在 `.env`，开发和生产覆盖分别放在 `.env.development` 和 `.env.production`。修改后重启开发服务或重新构建。所有 `VITE_*` 值均可能进入客户端，请勿写入密钥。
@@ -76,13 +101,15 @@ VITE_PROXY_TARGET=http://localhost:8080
 
 导航、标题、悬停与键盘聚焦预加载都读取此表。路由模块、首次直达页面和站内跳转共用 `PageLoading`。短暂加载时延迟显示，资源失效时提供手动刷新和返回首页，避免连续自动刷新。
 
-`index.html` 在首屏绘制前恢复主题，`ThemeProvider` 负责后续系统主题与跨标签页同步。修改存储键 `app-theme` 时需要同步调整 HTML 和 `src/hooks/useTheme.ts`。如部署环境限制内联脚本，需为初始化脚本配置相应的 CSP 哈希或改成同源外部脚本。
+[src/stores/app.ts](src/stores/app.ts) 统一管理主题和语言。页面仍使用 `useTheme()`、`useLanguage()`，非 React 场景可使用 `appStoreApi.getState()`。默认主题跟随系统，语言跟随浏览器。调用 `reset()` 恢复这两项默认设置。
+
+偏好保存在 `app-store` 并在标签页间同步。首次读取兼容旧的 `app-theme` 和 `demo::language`，修改偏好时写入新记录。`index.html` 在首屏绘制前恢复主题，修改存储键时需要同步更新 HTML。如部署环境限制内联脚本，需为初始化脚本配置相应的 CSP 哈希或改成同源外部脚本。
 
 ## 打包与体积预算
 
 [vite.config.ts](vite.config.ts) 仅在构建阶段启用 React Compiler、图片优化和预压缩。静态资源带内容哈希，React 运行时独立缓存。压缩保留原文件，对至少 1 KiB 的构建文本资源生成对应副本。服务器需根据客户端支持情况返回正确的编码。
 
-`pnpm size` 使用 `dist/.vite/manifest.json`，递归统计入口、路由模块、首页及其静态 JS 和 CSS 依赖。按文件 gzip 后去重求和，默认上限为 **180 KiB**。此值不包含字体、图片及其他异步页面。调整预算前可用 `pnpm build:analyze` 查看组成。
+`pnpm size` 使用 `.cache/build/manifest.json`，递归统计入口、路由模块、首页及其静态 JS 和 CSS 依赖。按文件 gzip 后去重求和，默认上限为 **180 KiB**。此值不包含字体、图片及其他异步页面。调整预算前可用 `pnpm build:analyze` 查看组成。
 
 以下为 macOS/Linux 下的子目录和双压缩验证示例。完成后再次运行 `pnpm build` 可恢复默认产物。
 

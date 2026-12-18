@@ -11,6 +11,8 @@ node_modules/
 .vite-temp/
 *.tsbuildinfo
 .cache/
+# Turborepo 本地缓存和任务日志
+.turbo/
 .eslintcache
 
 # 环境配置只提交共享默认值和示例，本机覆盖使用 .env.local 或 .env.<模式>.local

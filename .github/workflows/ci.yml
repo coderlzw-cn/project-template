@@ -23,7 +23,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm ci
+      - run: pnpm run ci
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       # 额外验证子目录部署，避免静态资源路径和路由前缀不一致。

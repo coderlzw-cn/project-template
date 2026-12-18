@@ -11,3 +11,7 @@ playwright-report
 test-results
 *.local
 *.log
+
+# 不将宿主机的构建缓存复制到镜像
+.turbo
+.cache
