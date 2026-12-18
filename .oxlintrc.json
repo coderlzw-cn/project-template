@@ -14,6 +14,20 @@
     "perf": "warn"
   },
   "rules": {
+    // 允许使用下划线标记占位符，避免命名规则重复告警。
+    "no-underscore-dangle": "off",
+    // 仅豁免以下划线开头的占位符，普通参数即使位于已使用参数之前也要检查。
+    "no-unused-vars": [
+      "error",
+      {
+        "varsIgnorePattern": "^_",
+        "args": "all",
+        "argsIgnorePattern": "^_",
+        "caughtErrors": "all",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     // React 17+ 使用自动 JSX 运行时（tsconfig 的 jsx: react-jsx），无需手动引入 React

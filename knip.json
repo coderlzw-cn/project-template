@@ -1,0 +1,4 @@
+{
+  "entry": ["src/main.tsx", "src/api/request.ts", "scripts/*.mjs"],
+  "project": ["src/**/*.{ts,tsx,css}", "config/**/*.ts", "tests/**/*.ts"]
+}

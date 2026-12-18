@@ -1,26 +1,80 @@
 {
-  "editor.codeActionsOnSave": {
-    "source.fixAll.oxc": "explicit"
-  },
-  // 统一用 oxc 扩展（内部调用项目里的 oxfmt）作为默认格式化器，保存时自动格式化
-  "editor.defaultFormatter": "oxc.oxc-vscode",
-  "editor.formatOnSave": true,
+  // 是否启用翻译预览
+  // "i18nPreview.enabled": true,
 
-  // 国际化
-  "i18n-ally.localesPaths": ["src/i18n/locales"],
-  "i18n-ally.sourceLanguage": "zh-CN",
-  "i18n-ally.displayLanguage": "zh-CN",
-  "i18n-ally.enabledFrameworks": ["react-i18next"],
-  // 限制启用的资源格式解析器；语言包现在使用 TypeScript
-  "i18n-ally.enabledParsers": ["ts"],
-  // 兼容 TypeScript 6，避免 i18n-ally 的 ts-node 推断出错误的 rootDir 和过时 target
-  "i18n-ally.parsers.typescript.compilerOptions": {
-    "rootDir": ".",
-    "target": "ES2022"
-  },
-  // 使用 TS 文件名作为 i18next namespace
-  "i18n-ally.namespace": true,
-  "i18n-ally.pathMatcher": "{locale}/{namespace}.ts",
-  "i18n-ally.sortKeys": true,
-  "i18n-ally.annotationInPlace": false
+  // 优先显示的语言
+  // "i18nPreview.language": "zh-CN",
+
+  // 翻译缺失时的回退语言
+  // "i18nPreview.fallbackLanguage": "en",
+
+  // 未显式指定 namespace 时使用的命名空间
+  // "i18nPreview.defaultNamespace": "translation",
+
+  // 翻译文件匹配规则，相对于工作区目录
+  // "i18nPreview.include": [
+  //   "**/locales/*/*.{json,ts}",
+  //   "**/i18n/*/*.{json,ts}"
+  // ],
+
+  // 显示方式：
+  // replace：原位置显示译文
+  // after：保留 key，在后方显示译文
+  // hover：仅悬停显示译文
+  "i18nPreview.displayMode": "after",
+
+  // 是否保留原始引号
+  "i18nPreview.showQuotes": true,
+
+  // 光标进入 key 时恢复源码，仅影响 replace 模式
+  // 设为 false 后，非空选区仍会恢复源码，方便编辑
+  // "i18nPreview.revealOnSelection": true,
+
+  // after 模式的译文前缀
+  // "i18nPreview.afterPrefix": " → ",
+
+  // 是否显示缺失翻译提示
+  "i18nPreview.showMissing": true,
+
+  // 缺失翻译提示文本
+  // "i18nPreview.missingText": "⚠ 缺少翻译",
+
+  // 空白译文提示文本
+  // "i18nPreview.emptyText": "空文案",
+
+  // 是否显示悬停详情
+  // "i18nPreview.hover.enabled": true,
+
+  // 是否显示状态栏语言切换入口
+  // "i18nPreview.statusBar.enabled": true,
+
+  // 是否显示译文边框
+  // "i18nPreview.appearance.showBorder": true,
+
+  // 圆角半径，范围 0～20，单位 px
+  // "i18nPreview.appearance.borderRadius": 4,
+
+  // 左右内边距，范围 0～20，单位 px
+  // "i18nPreview.appearance.padding": 4,
+
+  // 以下颜色支持主题 token 或十六进制颜色：
+  // #RGB、#RGBA、#RRGGBB、#RRGGBBAA
+  // 示例：#FFD866、#FFFFFF0D
+  // 使用主题 token 时自动跟随主题
+
+  // 译文字体颜色
+  // "i18nPreview.appearance.color": "debugTokenExpression.string",
+
+  // 译文背景颜色
+  // "i18nPreview.appearance.backgroundColor": "textCodeBlock.background",
+
+  // 译文边框颜色
+  // "i18nPreview.appearance.borderColor": "editorWidget.border",
+
+  // 以下为你的 project-template 项目覆盖默认值的配置
+  "i18nPreview.fallbackLanguage": "en-US",
+  "i18nPreview.defaultNamespace": "common",
+  // "i18nPreview.include": ["src/i18n/locales/*/*.ts"],
+  // "i18nPreview.include": ["src/i18nkkj/locales111/*/*.ts"],
+  "i18nPreview.language": "zh-CN"
 }

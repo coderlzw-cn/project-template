@@ -4,6 +4,9 @@
  */
 export const ROUTES = {
   HOME: '/',
+  COLORS: '/colors',
+  TYPOGRAPHY: '/typography',
+  BUTTONS: '/buttons',
   /** 兜底路由，匹配所有未定义路径 */
   NOT_FOUND: '*',
 } as const;

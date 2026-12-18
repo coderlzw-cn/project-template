@@ -1,0 +1,5 @@
+#!/bin/sh
+# 仅检查首行。保留 Git 自动生成的合并、回退和 autosquash 消息。
+head -n 1 "$1" | grep -Eq '^(Merge |Revert |fixup! |squash! |(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+)' && exit 0
+echo '请使用 Conventional Commits，例如 feat(router): 新增设置页' >&2
+exit 1

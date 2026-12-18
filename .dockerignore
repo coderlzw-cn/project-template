@@ -1,0 +1,13 @@
+.git
+.github
+.vscode
+.devServer
+node_modules
+.pnpm-store
+dist
+coverage
+stats.html
+playwright-report
+test-results
+*.local
+*.log

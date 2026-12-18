@@ -1,32 +1,68 @@
-# Logs
-logs
+# 依赖和本地包缓存，保留 pnpm-lock.yaml 与工作区配置
+node_modules/
+.pnpm-store/
+.npm/
+
+# Vite 构建、体积分析和 TypeScript 增量缓存
+/dist/
+/dist-ssr/
+/stats.html
+.vite/
+.vite-temp/
+*.tsbuildinfo
+.cache/
+.eslintcache
+
+# 环境配置只提交共享默认值和示例，本机覆盖使用 .env.local 或 .env.<模式>.local
+.env
+.env.*
+!/.env
+!/.env.development
+!/.env.production
+!/.env.example
+*.local
+
+# 本地开发证书与私钥
+.devServer/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Vitest、Playwright 测试结果和追踪报告
+/coverage/
+/.nyc_output/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# 日志和进程文件
+logs/
 *.log
+*.log.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+*.pid
+*.pid.lock
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# 打包分析产物
-stats.html
-# 本地开发证书
-.devServer
-
-# Editor directories and files
+# 仅共享 VS Code 项目设置和推荐扩展
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*~
 
-.pnpm-store
+# 系统生成的文件
+.DS_Store
+Thumbs.db
+Desktop.ini

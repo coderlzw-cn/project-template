@@ -1,18 +1,10 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
+import Failure from './Failure';
 
-/** 路由级错误页：捕获 loader/action/懒加载/渲染错误 */
+// 只展示状态码和本地化文案，避免直接渲染后端错误详情。
 export default function RouteError() {
   const error = useRouteError();
-
   return (
-    <div className='flex h-screen flex-col items-center justify-center gap-2'>
-      {isRouteErrorResponse(error) ? (
-        <p>
-          {error.status} {error.statusText}
-        </p>
-      ) : (
-        <p>页面加载失败，请刷新重试</p>
-      )}
-    </div>
+    <Failure status={isRouteErrorResponse(error) ? error.status : undefined} />
   );
 }

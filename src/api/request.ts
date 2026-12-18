@@ -32,7 +32,9 @@ export type ApiResponse<T = void> = Promise<
 >;
 
 const http = create({
-  baseURL: `${import.meta.env.BASE_URL}api/v1`,
+  // 接口地址与前端部署目录解耦；本地默认 /api/v1。
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+  timeout: 15000,
   withCredentials: false,
   adapter: 'fetch',
 });
@@ -84,7 +86,7 @@ function showHttpErrorMessage(options: {
 
 http.interceptors.request.use(config => {
   if (config.skipApiPrefix) {
-    config.baseURL = import.meta.env.BASE_URL;
+    config.baseURL = '/';
   }
 
   return config;

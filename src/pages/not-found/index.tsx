@@ -1,11 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 
 export default function NotFound() {
+  const { t } = useTranslation('common');
   return (
-    <div className='flex h-screen flex-col items-center justify-center gap-2'>
-      <p>404 - 页面不存在</p>
-      <Link to={ROUTES.HOME}>返回首页</Link>
-    </div>
+    <main className='flex min-h-[70dvh] flex-col items-center justify-center gap-4'>
+      <h1 className='text-2xl'>404 · {t('feedback.notFound')}</h1>
+      <Link className='underline' to={ROUTES.HOME}>
+        {t('feedback.home')}
+      </Link>
+    </main>
   );
 }

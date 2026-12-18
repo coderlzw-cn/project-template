@@ -3,7 +3,7 @@ import { THEME_OPTIONS, useTheme } from '@/hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 
 export default function Home() {
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, error, isChanging } = useLanguage();
   const { t } = useTranslation(['common', 'home', 'validation']);
 
   const {
@@ -19,11 +19,11 @@ export default function Home() {
     <div className='relative min-h-dvh overflow-hidden'>
       <div
         aria-hidden
-        className='pointer-events-none absolute inset-0 bg-[radial-gradientCommon(ellipse_at_top,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_55%),radial-gradientCommon(ellipse_at_bottom_right,color-mix(in_oklch,var(--foreground)_6%,transparent),transparent_45%)]'
+        className='pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_oklch,var(--foreground)_6%,transparent),transparent_45%)]'
       />
       <div
         aria-hidden
-        className='pointer-events-none absolute inset-0 bg-[linear-gradientCommon(to_right,color-mix(in_oklch,var(--foreground)_6%,transparent)_1px,transparent_1px),linear-gradientCommon(to_bottom,color-mix(in_oklch,var(--foreground)_6%,transparent)_1px,transparent_1px)] mask-[radial-gradientCommon(ellipse_at_center,black,transparent_75%)] bg-size-[48px_48px] opacity-[0.35]'
+        className='pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklch,var(--foreground)_6%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklch,var(--foreground)_6%,transparent)_1px,transparent_1px)] mask-[radial-gradient(ellipse_at_center,black,transparent_75%)] bg-size-[48px_48px] opacity-[0.35]'
       />
 
       <div className='relative mx-auto flex min-h-dvh w-full max-w-lg flex-col px-6 py-8 sm:px-8 sm:py-10'>
@@ -70,17 +70,21 @@ export default function Home() {
                 </span>
               </div>
               <div className='flex flex-wrap gap-2'>
+                {error && <p role='alert'>{t('common:feedback.language')}</p>}
                 {LANGUAGE_OPTIONS.map(option => {
                   const active = language === option.value;
                   return (
                     <button
                       key={option.value}
                       type='button'
+                      aria-pressed={active}
+                      disabled={isChanging}
                       onClick={() => setLanguage(option.value)}
-                      className={`rounded-lg px-3 py-2 text-sm transition ${active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'border border-border bg-card/60 text-foreground hover:bg-accent'
-                        }`}
+                      className={`rounded-lg px-3 py-2 text-sm transition ${
+                        active
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border bg-card/60 text-foreground hover:bg-accent'
+                      }`}
                     >
                       {option.label}
                     </button>
@@ -111,13 +115,15 @@ export default function Home() {
                     <button
                       key={option.value}
                       type='button'
+                      aria-pressed={active}
                       onClick={() => setThemeMode(option.value)}
-                      className={`rounded-lg px-3 py-2 text-sm transition ${active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'border border-border bg-card/60 text-foreground hover:bg-accent'
-                        }`}
+                      className={`rounded-lg px-3 py-2 text-sm transition ${
+                        active
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border bg-card/60 text-foreground hover:bg-accent'
+                      }`}
                     >
-                      {option.label}
+                      {t(`common:theme.${option.value}`)}
                     </button>
                   );
                 })}

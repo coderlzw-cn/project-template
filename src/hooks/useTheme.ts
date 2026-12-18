@@ -1,3 +1,14 @@
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
+
 export const ThemeMode = {
   LIGHT: 'light',
   DARK: 'dark',
@@ -90,9 +101,6 @@ export function applyTheme(resolvedTheme: ResolvedTheme): void {
   root.style.colorScheme = resolvedTheme;
 }
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-
 export interface UseThemeResult {
   /**
    * 用户选择的主题模式。
@@ -146,7 +154,15 @@ export interface UseThemeResult {
   resetTheme: () => void;
 }
 
+export const ThemeContext = createContext<UseThemeResult | null>(null);
+
 export function useTheme(): UseThemeResult {
+  const theme = useContext(ThemeContext);
+  if (!theme) throw new Error('useTheme 需要 ThemeProvider');
+  return theme;
+}
+
+export function useThemeController(): UseThemeResult {
   const activeThemeTransitionRef = useRef<ViewTransition | null>(null);
 
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() =>
@@ -241,11 +257,16 @@ export function useTheme(): UseThemeResult {
       setSystemTheme(event.matches ? ThemeMode.DARK : ThemeMode.LIGHT);
     };
 
-    setSystemTheme(mediaQuery.matches ? ThemeMode.DARK : ThemeMode.LIGHT);
-
+    // 其他标签页更新或清空偏好时同步状态，不写回以避免循环。
+    const syncTheme = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY || event.key === null)
+        setThemeModeState(getStoredThemeMode());
+    };
+    window.addEventListener('storage', syncTheme);
     mediaQuery.addEventListener('change', handleChange);
 
     return () => {
+      window.removeEventListener('storage', syncTheme);
       mediaQuery.removeEventListener('change', handleChange);
     };
   }, []);

@@ -1,13 +1,18 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { RouterProvider } from 'react-router';
+import { lazy, Suspense } from 'react';
+import PageLoading from '@/components/PageLoading';
 import { queryClient } from '@/api/queryClient';
-import router from './router';
+
+// 将路由实现与入口拆分，下载期间先展示加载提示。
+const AppRouter = lazy(() => import('./router'));
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <Suspense fallback={<PageLoading />}>
+        <AppRouter />
+      </Suspense>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );

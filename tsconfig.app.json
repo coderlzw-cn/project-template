@@ -19,7 +19,8 @@
     /* Linting */
     // 严格模式：开启全部严格类型检查（noImplicitAny、strictNullChecks 等）
     "strict": true,
-    "noUnusedLocals": true,
+    // 局部变量由 Oxlint 按名称检查，允许 _ 开头的占位符。
+    "noUnusedLocals": false,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,

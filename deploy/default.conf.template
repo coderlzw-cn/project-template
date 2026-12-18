@@ -1,0 +1,35 @@
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # 预压缩文件由 Vite 生成；标准镜像使用 gzip，不需要额外 Brotli 模块。
+    gzip_static on;
+    gzip_vary on;
+
+    # 与开发代理保持一致，转发时移除 /api，保留查询参数。
+    location = /api {
+        proxy_pass ${API_UPSTREAM}/;
+    }
+    location ^~ /api/ {
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass ${API_UPSTREAM}/;
+    }
+
+    # 清单仅供构建检查。禁止将调试映射和隐藏目录作为静态资源返回。
+    location ~ (?:^|/)\. { return 404; }
+    location ~* \.map(?:\.(?:gz|br))?$ { return 404; }
+    location ~ ^/(js|css|images|fonts|media)/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+    # 浏览器历史路由直达时回退到入口文件。
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

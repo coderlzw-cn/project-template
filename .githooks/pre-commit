@@ -1,0 +1,3 @@
+#!/bin/sh
+# 仅检查暂存区。由使用者按仓库启用，安装依赖不改动 Git 配置。
+exec pnpm run staged

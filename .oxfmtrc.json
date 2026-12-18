@@ -5,7 +5,13 @@
   "printWidth": 80,
   "arrowParens": "avoid",
   "endOfLine": "lf",
-  "ignorePatterns": ["stats.html", ".devServer"],
+  "ignorePatterns": [
+    "stats.html",
+    ".devServer",
+    "coverage",
+    "test-results",
+    "playwright-report"
+  ],
   "sortTailwindcss": {
     "stylesheet": "src/assets/styles/global.css",
     "preserveDuplicates": true
